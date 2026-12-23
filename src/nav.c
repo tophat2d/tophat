@@ -6,23 +6,27 @@
 
 extern th_global *thg;
 
-static th_vf2
+struct loc
+{
+	iu x, y;
+};
+
+static struct loc
 vf2_to_loc(th_navmesh *m, th_vf2 p)
 {
-	p.x -= m->r.x;
-	p.y -= m->r.y;
-
-	p.x = trunc(p.x / m->s);
-	p.y = trunc(p.y / m->s);
-
-	return p;
+	return (struct loc){
+	    .x = trunc((p.x - m->r.x) / m->s),
+	    .y = trunc((p.y - m->r.y) / m->s),
+	};
 }
 
 void
 th_navmesh_add_quad(th_navmesh *m, th_quad *q)
 {
-	for (uu i = 0; i < 4; ++i)
-		q->v[i] = vf2_to_loc(m, q->v[i]);
+	for (uu i = 0; i < 4; ++i) {
+		struct loc l = vf2_to_loc(m, q->v[i]);
+		q->v[i] = (th_vf2){.x = l.x, .y = l.y};
+	}
 
 	th_rect r = th_quad_bounding_box(*q);
 	if (r.x - r.w == 0 || r.y - r.h == 0)
@@ -50,19 +54,19 @@ th_navmesh_add_quad(th_navmesh *m, th_quad *q)
 
 // euclidian distance
 static inline fu
-heuristic(th_vf2 p1, th_vf2 p2)
+heuristic(struct loc p1, struct loc p2)
 {
 	return sqrt(pow(p2.x - p1.x, 2) + pow(p2.y - p1.y, 2));
 }
 
 struct qnode
 {
-	th_vf2 v;
+	struct loc v;
 	struct qnode *next;
 };
 
 static struct qnode *
-push(struct qnode *q, th_vf2 p, fu *hcost, uu w)
+push(struct qnode *q, struct loc p, fu *hcost, uu w)
 {
 	if (q != NULL && q->v.x == p.x && q->v.y == p.y)
 		return q;
@@ -92,16 +96,17 @@ pop(struct qnode *q)
 }
 
 static inline bool
-check_bounds(th_navmesh *m, th_vf2 p, size_t h)
+check_bounds(th_navmesh *m, struct loc p, size_t h)
 {
 	return p.x >= 0 && p.y >= 0 && p.x < m->w && p.y < h;
 }
 
 th_err
-th_navmesh_nav(th_vf2s *cameFrom, const UmkaType *cameFromType, th_navmesh *m, th_vf2 p1, th_vf2 p2)
+th_navmesh_nav(
+    th_vf2s *cameFrom, const UmkaType *cameFromType, th_navmesh *m, th_vf2 p1_, th_vf2 p2_)
 {
-	const th_vf2 movemap[] = {{{-1, -1}}, {{+0, -1}}, {{+1, -1}}, {{-1, +0}}, {{+1, +0}},
-	    {{-1, +1}}, {{+0, +1}}, {{+1, +1}}};
+	const struct loc movemap[] = {
+	    {-1, -1}, {+0, -1}, {+1, -1}, {-1, +0}, {+1, +0}, {-1, +1}, {+0, +1}, {+1, +1}};
 	const size_t msiz = umkaGetDynArrayLen((void *)&m->d);
 	const size_t mh = msiz / m->w;
 
@@ -112,8 +117,8 @@ th_navmesh_nav(th_vf2s *cameFrom, const UmkaType *cameFromType, th_navmesh *m, t
 		cameFrom->data[i].y = -1;
 	}
 
-	p1 = vf2_to_loc(m, p1);
-	p2 = vf2_to_loc(m, p2);
+	struct loc p1 = vf2_to_loc(m, p1_);
+	struct loc p2 = vf2_to_loc(m, p2_);
 
 	if (!check_bounds(m, p1, mh) || !check_bounds(m, p2, mh))
 		return th_err_out_of_bounds;
@@ -130,14 +135,14 @@ th_navmesh_nav(th_vf2s *cameFrom, const UmkaType *cameFromType, th_navmesh *m, t
 	hcost[(uu)(p1.x + p1.y * m->w)] = heuristic(p1, p2);
 
 	while (q) {
-		th_vf2 p = q->v;
+		struct loc p = q->v;
 
 		if (p.x == p2.x && p.y == p2.y)
 			break;
 
 		q = pop(q);
 		for (int i = 0; i < 8; ++i) {
-			th_vf2 nb = p;
+			struct loc nb = p;
 			nb.x -= movemap[i].x;
 			nb.y -= movemap[i].y;
 			const uu idx = nb.x + nb.y * m->w;
@@ -158,7 +163,9 @@ th_navmesh_nav(th_vf2s *cameFrom, const UmkaType *cameFromType, th_navmesh *m, t
 			hcost[idx] = c + heuristic(nb, p2);
 			if (cameFrom->data[idx].x < 0)
 				q = push(q, nb, hcost, m->w);
-			cameFrom->data[idx] = p;
+			// Return the positions as vf2, so there doesn't need to be a loc type in
+			// Umka side.
+			cameFrom->data[idx] = (th_vf2){{p.x, p.y}};
 		}
 	}
 
