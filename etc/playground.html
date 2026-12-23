@@ -74,7 +74,7 @@
     <div class="grid">
       <div id="inputArea" class="editor language-umka"></div>
       <script type="module">
-        import {CodeJar} from 'https://medv.io/codejar/codejar.js';
+        import {CodeJar} from './codejar.js';
         window.jar = CodeJar(document.querySelector('.editor'), hljs.highlightElement);
       </script>
       <textarea id="outputArea" readonly></textarea>
@@ -145,12 +145,12 @@
       clearButton.onclick = (ev) => {
         outputArea.value = "";
       }
-			
+
       canvas.addEventListener("click", (e) => {
         window.focus();
         canvas.focus();
       });
-			
+
       var chooseExample = () => {
           switch (examplesCombo.value) {
 					case "":
