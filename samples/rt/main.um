@@ -14,7 +14,7 @@ fn init*() {
 	std::exitif(err)
 
 	window::onFrame.register(|target| {
-		std::exitif(target.begin())
+		std::exitif(target.begin(true))
 
 			r := 5
 			a := th::time / 2000.0 * 360
