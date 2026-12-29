@@ -166,7 +166,7 @@ th_image_create_render_target(th_render_target **out, int width, int height, int
 	t->image->dm.w = width;
 	t->image->dm.h = height;
 	t->image->channels = 4;
-	t->image->filter = SG_FILTER_NEAREST;
+	th_image_set_filter(t->image, filter);
 	t->image->crop =
 	    (th_quad){(th_vf2){{0, 0}}, (th_vf2){{1, 0}}, (th_vf2){{1, 1}}, (th_vf2){{0, 1}}};
 	t->image->flipv = 0;
