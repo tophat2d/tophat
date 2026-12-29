@@ -36,6 +36,7 @@ type Cursor* = enum {
 type WindowSetupOptions* = struct {
 	hidden: bool // hide by default
 }
+//~~
 
 //~~Window dimensions
 var (
